@@ -95,6 +95,8 @@ Keep the data somewhere else? Every script takes `--data <folder>`.
 ## Quickstart
 
 ```
+git clone https://github.com/Danil482/lab2_dataset.git
+cd lab2_dataset
 pip install -r requirements.txt
 
 python -m kairos_outreach.check   # the release is complete and the split is the fixed one
