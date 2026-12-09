@@ -55,12 +55,13 @@ should clear it.
 
 ## Get the data
 
-1. **Request the password** on the dataset page. It arrives by e-mail.
+1. **Get the password and the Google Drive folder** of the archives. The course gives
+   both.
 2. **Download the core archive**, the four volumes `lab2_core.7z.001` to `.004` (32.2 GB):
    the tables, the message sequences, the campaign plans, the profiles, the posts, the
    media manifest, the images and the PDFs. The baseline needs nothing else. The video
    archive (three volumes, 22.7 GB) adds the post videos at 360p.
-3. **Check** every volume against its SHA-256 in `SHA256SUMS.txt` on the dataset page:
+3. **Check** every volume against its SHA-256 in `SHA256SUMS.txt` beside the archives:
    ```
    certutil -hashfile lab2_core.7z.001 SHA256    # Windows
    sha256sum lab2_core.7z.*                      # Linux / macOS
@@ -182,9 +183,10 @@ The MIT license of this repository covers the code, not the data.
 
 ## Source
 
-B2B outreach campaigns by e-mail and LinkedIn, 2024 to 2026. The senders are not named. The
-LinkedIn profiles and posts were collected in 2026 for the ITMO University course *Social
-Media Analytics, Agents & LLMs*.
+B2B outreach campaigns by e-mail and LinkedIn, 2024 to 2026, and the public LinkedIn profiles
+and posts of the people they reached, collected and sponsored by [SOMIN](https://somin.ai) in
+2026 for the [ITMO University](https://itmo.ru) course *Social Media Analytics, Agents & LLMs*.
+The senders of the messages are not named in the data.
 
 ## Citation
 
@@ -194,6 +196,7 @@ Media Analytics, Agents & LLMs*.
   title        = {Kairos Outreach: who replies inside one outreach campaign},
   year         = {2026},
   howpublished = {\url{https://kairos-labs.ai/}},
+  note         = {Data sponsored by SOMIN}
 }
 ```
 
