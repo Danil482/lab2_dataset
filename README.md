@@ -55,11 +55,11 @@ should clear it.
 
 ## Get the data
 
-1. **Get the password** of the archives. The course gives it. The volumes are on the
-   download page [kairos-labs.ai/outreach](https://kairos-labs.ai/outreach/), each with a
-   direct Google Drive link. A volume is too large for Drive to scan for viruses, so its link
-   opens a warning page first: press **Download anyway**. If Drive says the download quota
-   is exceeded, try again the next day.
+1. **Request the password** with the form on the download page
+   [kairos-labs.ai/outreach](https://kairos-labs.ai/outreach/). It comes by e-mail. The
+   volumes are on the same page, each with a direct Google Drive link. A volume is too large
+   for Drive to scan for viruses, so its link opens a warning page first: press **Download
+   anyway**. If Drive says the download quota is exceeded, try again the next day.
 2. **Download the core archive**, the three volumes `lab2_core.7z.001` to `.003` (31.0 GB):
    the tables, the message sequences, the campaign plans, the profiles, the posts, the
    media manifest, the images and the PDFs. The baseline needs nothing else. The video
