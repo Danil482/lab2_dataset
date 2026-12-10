@@ -55,16 +55,27 @@ should clear it.
 
 ## Get the data
 
-1. **Get the password and the Google Drive folder** of the archives. The course gives
-   both.
-2. **Download the core archive**, the four volumes `lab2_core.7z.001` to `.004` (32.2 GB):
+1. **Get the password** of the archives. The course gives it. The volumes are on the
+   download page [kairos-labs.ai/outreach](https://kairos-labs.ai/outreach/), each with a
+   direct Google Drive link. A volume is too large for Drive to scan for viruses, so its link
+   opens a warning page first: press **Download anyway**. If Drive says the download quota
+   is exceeded, try again the next day.
+2. **Download the core archive**, the three volumes `lab2_core.7z.001` to `.003` (31.0 GB):
    the tables, the message sequences, the campaign plans, the profiles, the posts, the
    media manifest, the images and the PDFs. The baseline needs nothing else. The video
    archive (three volumes, 22.7 GB) adds the post videos at 360p.
-3. **Check** every volume against its SHA-256 in `SHA256SUMS.txt` beside the archives:
+3. **Check** every volume against its SHA-256:
    ```
    certutil -hashfile lab2_core.7z.001 SHA256    # Windows
    sha256sum lab2_core.7z.*                      # Linux / macOS
+   ```
+   ```
+   dfcbd7ded48ba8508e2f5d86d9bf4fefc2c45d5725e925dad0abbf8600be0e5c  lab2_core.7z.001
+   ef4c54de78f545f09288ba7060e4216964a89db3bf81876a33354cf980af1e23  lab2_core.7z.002
+   34639aea6188a9e803d3964671d7936097a6a91cda980a3decd83507b16e9fc5  lab2_core.7z.003
+   329615f89ce2a67f36b7e10e9a2b2cb4db0241d0a68a7cfb22e9f6921a3631ac  lab2_video.7z.001
+   e86294b90694cbfe2bf96f5ed7126dcd6ed355c20b91546c0bc5450df12828f3  lab2_video.7z.002
+   46c673d2788f3ec4eee7bf3de3b84e5269a4454d1dc5cf40db649b6bca10c9d9  lab2_video.7z.003
    ```
 4. **Unpack into `data/`** of this repository. 7-Zip asks for the password and picks up the
    other volumes itself:
