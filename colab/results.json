@@ -1,0 +1,372 @@
+{
+  "metric": "within_campaign_auc",
+  "folds": "GroupKFold(5) by person inside train",
+  "ablations": [
+    {
+      "model": "hist",
+      "groups": [
+        "baseline"
+      ],
+      "cv": {
+        "auc": 0.6732899202814787,
+        "ci95": [
+          0.6270829881939345,
+          0.7040270566013404
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead"
+      ],
+      "cv": {
+        "auc": 0.7238750293590741,
+        "ci95": [
+          0.6587386675291549,
+          0.7658129686558789
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "message"
+      ],
+      "cv": {
+        "auc": 0.7213420896292236,
+        "ci95": [
+          0.6620925555199263,
+          0.7589828266273146
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity"
+      ],
+      "cv": {
+        "auc": 0.7296961853927668,
+        "ci95": [
+          0.6583893717104667,
+          0.7719674162733287
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7460543707026375,
+        "ci95": [
+          0.6730872274696722,
+          0.7855077116937215
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative",
+        "lead_target"
+      ],
+      "cv": {
+        "auc": 0.730260340150779,
+        "ci95": [
+          0.6619404246099929,
+          0.7651646357266786
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative",
+        "cosine"
+      ],
+      "cv": {
+        "auc": 0.7365005825761378,
+        "ci95": [
+          0.6663771525630661,
+          0.776175217338866
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative",
+        "text_pca"
+      ],
+      "cv": {
+        "auc": 0.713390961549975,
+        "ci95": [
+          0.6520220819806367,
+          0.7489432781382258
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "hist",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative",
+        "text_scores"
+      ],
+      "cv": {
+        "auc": 0.7380733078811268,
+        "ci95": [
+          0.6756906472190819,
+          0.7763593274046598
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "binary",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7379374502047076,
+        "ci95": [
+          0.6698063917131593,
+          0.7763642721741189
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "weighted",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7325538019425345,
+        "ci95": [
+          0.6743390991892171,
+          0.7725152970426611
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "rank",
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.6836841838637924,
+        "ci95": [
+          0.6595586696022807,
+          0.7043986716278987
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "hist",
+      "rank_weight": 0.25,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7369542090550293,
+        "ci95": [
+          0.6817051945346235,
+          0.7677618872996748
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "hist",
+      "rank_weight": 0.5,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7168288515651264,
+        "ci95": [
+          0.6759163584976295,
+          0.7394630626381032
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "binary",
+      "rank_weight": 0.25,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7304767913640571,
+        "ci95": [
+          0.6771232539581197,
+          0.7604857562213689
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "binary",
+      "rank_weight": 0.5,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7177752499550979,
+        "ci95": [
+          0.6777309661456207,
+          0.7396938774229295
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "weighted",
+      "rank_weight": 0.25,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7424023321466895,
+        "ci95": [
+          0.6866002953589206,
+          0.7806584571908926
+        ],
+        "campaigns": 83
+      }
+    },
+    {
+      "model": "blend",
+      "binary": "weighted",
+      "rank_weight": 0.5,
+      "groups": [
+        "baseline",
+        "lead",
+        "activity",
+        "relative"
+      ],
+      "cv": {
+        "auc": 0.7410437553824969,
+        "ci95": [
+          0.6898440028238828,
+          0.7750698461490542
+        ],
+        "campaigns": 83
+      }
+    }
+  ],
+  "selected": {
+    "model": "hist",
+    "groups": [
+      "baseline",
+      "lead",
+      "activity",
+      "relative"
+    ],
+    "cv": {
+      "auc": 0.7460543707026375,
+      "ci95": [
+        0.6730872274696722,
+        0.7855077116937215
+      ],
+      "campaigns": 83
+    }
+  },
+  "with_text": true,
+  "input_digest": "27ed480e1a9e0a90d85c7067c46d25deeaf90acc654c695578466261aba401e2",
+  "val": {
+    "auc": 0.7529801324503311,
+    "ci95": [
+      0.691879222173117,
+      0.7978453607841284
+    ],
+    "campaigns": 34
+  },
+  "test": {
+    "auc": 0.7338549075391181,
+    "ci95": [
+      0.6548011932775242,
+      0.790992161865554
+    ],
+    "campaigns": 38
+  },
+  "baseline": {
+    "val": {
+      "auc": 0.7394,
+      "ci95": [
+        0.6434,
+        0.8401
+      ]
+    },
+    "test": {
+      "auc": 0.7441,
+      "ci95": [
+        0.6467,
+        0.7978
+      ]
+    }
+  }
+}
