@@ -7,6 +7,7 @@ results/*
 results/predictions/*
 !results/predictions/model_final.csv
 !results/predictions/model_refined.csv
+!results/predictions/model_v3_final.csv
 __pycache__/
 *.pyc
 .venv/
