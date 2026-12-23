@@ -2,7 +2,21 @@
 
 Predict which recipients reply within 60 days, ranking them against other recipients in the same campaign. The [English report](lab2_report.ipynb) describes the hypotheses, split, evaluation and experiment status.
 
-The experiment compares the course baseline, numeric CatBoost, CatBoost with lexical matching, a sparse language model and a fixed rank blend. Selection uses validation within-campaign AUC. The report distinguishes the published baseline from locally computed scores.
+## Results
+
+The official release check passed for 27,495 pairs across 85 campaigns. The fixed split keeps each person in one partition. Six candidates were compared by validation within-campaign AUC. Only the winner and the reference were scored on test.
+
+| Model | Validation | Test |
+|---|---:|---:|
+| Published baseline | 0.7381 | 0.7304 |
+| Locally reproduced baseline | 0.7377 | 0.7304 |
+| **Numeric CatBoost** | **0.7421** | **0.7275** |
+| CatBoost with lexical matching and style | 0.7273 | — |
+| Histogram booster with expanded profiles and text | 0.7230 | — |
+| TF-IDF logistic regression | 0.5868 | — |
+| Rank blend | 0.7224 | — |
+
+Numeric CatBoost won on validation. On test it trailed the reproduced baseline by 0.0030 AUC. The paired campaign bootstrap interval for that difference was [−0.0454, +0.0216]. The experiment did not establish an improvement. The [aggregate results](results/metrics.json) include confidence intervals and a diagnostic by profile availability.
 
 ## Reproduce
 
