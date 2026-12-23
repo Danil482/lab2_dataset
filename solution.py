@@ -63,3 +63,28 @@ def card(rows, base):
     current["comment_surplus"] = np.log1p(current["comments_mean"]) - current["reactions_log_mean"]
     current["activity_density"] = np.log1p(current["n_own_posts"]) - current["followers_log"]
     return current
+
+
+def freshness(rows, cutoff, train):
+    groups = rows.campaign
+    out = {"age": {}, "pause": {}, "past": {}, "relative": {}}
+    for key in ("own", "all"):
+        t = cutoff[key]
+        dates = t.iloc[train].groupby(groups.iloc[train])
+        n = dates.count()
+        limit = groups.map(dates.quantile(0.9).where(n >= 8))
+        width = groups.map((dates.quantile(0.9) - dates.quantile(0.5)).clip(lower=10))
+        age = limit - t
+        rate = cutoff[key + "_rate"]
+        out["age"][key + "_age"] = np.sign(age) * np.log1p(abs(age))
+        out["age"][key + "_standard"] = (age / width).clip(-4, 4)
+        for group, values in [("pause", age), ("past", age - 60)]:
+            expected = (values * rate).clip(-30, 30)
+            out[group][key + "_deviation"] = np.arcsinh(expected)
+            out[group][key + "_silence"] = 1 - np.exp(-expected.clip(lower=0))
+            out[group][key + "_overdue"] = (expected > 2).astype(float).where(expected.notna())
+        before = cutoff[key + "_previous"]
+        last_gap = (t - before).clip(lower=0)
+        out["relative"][key + "_recovery"] = np.arcsinh(last_gap * rate) - np.arcsinh(age * rate)
+        out["relative"][key + "_burst"] = np.log1p(last_gap) - np.log1p(age.clip(lower=0))
+    return {k: pd.DataFrame(v) for k, v in out.items()}
