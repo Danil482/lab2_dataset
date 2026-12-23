@@ -1,218 +1,121 @@
-<div align="center">
+**Test within-campaign AUC 0.7825** `[0.7110, 0.8342]` for the locked v3 four-model ensemble (`results/predictions/model_v3_final.csv`), against **0.7304** for the published baseline and **0.7441** for the same-run reproduced baseline (+0.0384 paired difference, 95% CI `[-0.0037, +0.0919]`, `P(diff > 0) = 0.958`). On validation, the locked ensemble scored **0.7916** `[0.7128, 0.8699]` against **0.7394** for the baseline.
 
-# Kairos Outreach
+# Kairos Outreach · Mikhail Onyanov
 
-**Inside one outreach campaign, who replies?**
+The task is to rank recipients of the same outreach campaign by their likelihood of replying within 60 days of first contact. The release contains 27,495 person–campaign pairs across 85 campaigns, with 647 replies (train: 22,129 pairs / 514 replies; val: 2,639 / 59; test: 2,727 / 74). [Dataset and rules of use](https://github.com/Danil482/lab2_dataset/blob/main/README.md) · [Two-slide summary](slides/outreach_solution.pptx) · [v3 experiment log](colab/v3_results.json)
 
-27,495 (person, campaign) pairs · 647 replies · 85 campaigns · 8,914 people · 6,254 LinkedIn profiles with 94,366 posts
+## Results
 
-[Get the data](#get-the-data) ·
-[Baseline](#baseline) ·
-[Evaluate](#evaluate-your-model) ·
-[Rules of use](#rules-of-use)
+Each score is the pooled within-campaign AUC over `(replier, non-replier)` comparisons inside each campaign. Brackets show 95% intervals from 1,000 campaign bootstrap resamples (`seed=42`).
 
-![code: MIT](https://img.shields.io/badge/code-MIT-2b6cb0)
-![python 3.10+](https://img.shields.io/badge/python-3.10%2B-2b6cb0)
-![data: on request](https://img.shields.io/badge/data-on%20request-555555)
+| Model | Artifact | Person 5-fold OOF | Campaign 5-fold LCO | Validation | Test |
+|---|---|---:|---:|---:|---:|
+| Published baseline | upstream README | — | — | 0.7381 [0.643, 0.836] | 0.7304 [0.635, 0.785] |
+| Reproduced baseline (`baseline.py`) | same Colab env | 0.6733 [0.6271, 0.7040] | 0.7433 [0.7006, 0.7816] | 0.7394 [0.6434, 0.8401] | 0.7441 [0.6467, 0.7978] |
+| v1 HistGB (63 features) | [model_final.csv](results/predictions/model_final.csv) · [results.json](colab/results.json) | 0.7461 [0.6731, 0.7855] | 0.7776 [0.7310, 0.8265] | 0.7530 [0.6919, 0.7978] | 0.7339 [0.6548, 0.7910] |
+| v2 Shallow HistGB + pairwise blend (63 features) | [refine_cv_results.json](colab/refine_cv_results.json) | 0.7465 [0.6970, 0.7792] | 0.7645 [0.7202, 0.8045] | 0.7589 [0.6824, 0.8175] | Unmeasured |
+| **v3 Locked 4-model ensemble (276 features)** | **[model_v3_final.csv](results/predictions/model_v3_final.csv)** · **[v3_results.json](colab/v3_results.json)** | **0.7910 [0.7222, 0.8240]** | **0.8002 [0.7459, 0.8383]** | **0.7916 [0.7128, 0.8699]** | **0.7825 [0.7110, 0.8342]** |
 
-</div>
+### Paired campaign bootstrap differences (v3 locked ensemble)
 
-This repository is the code half of the Kairos Outreach dataset: it reads the release,
-checks it, trains a baseline and scores predictions. The data is not here. Request it and
-unpack it into `data/`.
+| Comparison | Split | Delta AUC | 95% paired CI | P(delta > 0) |
+|---|---|---:|---|---:|
+| v3 vs reproduced baseline | Train OOF (83 campaigns) | +0.1177 | [+0.0794, +0.1446] | 1.000 |
+| v3 vs v1 HistGB | Train OOF (83 campaigns) | +0.0450 | [+0.0285, +0.0679] | 1.000 |
+| v3 vs v2 blend | Train OOF (83 campaigns) | +0.0445 | [+0.0175, +0.0679] | 1.000 |
+| v3 vs reproduced baseline | Validation (34 campaigns) | +0.0522 | [-0.0099, +0.1208] | 0.949 |
+| v3 vs v1 HistGB | Validation (34 campaigns) | +0.0386 | [-0.0258, +0.1095] | 0.873 |
+| v3 vs reproduced baseline | Test (38 campaigns, 74 replies) | +0.0384 | [-0.0037, +0.0919] | 0.958 |
+| v3 vs v1 HistGB | Test (38 campaigns, 74 replies) | +0.0486 | [-0.0172, +0.1314] | 0.922 |
 
-## The task
+**Evaluation discipline and caveats.** All v3 feature selection, hyperparameter choices, and blend weights were chosen exclusively on 5-fold `GroupKFold` by `person` inside `train` (exact fold indices saved to Drive) and locked before scoring `val` or `test`. The v3 ensemble improved all 5/5 person folds (`0.7689, 0.8049, 0.8023, 0.7957, 0.8215`; mean fold `0.7987`) and reached `0.8002` on 5-fold leave-campaign-group-out CV. Because `test` was previously evaluated once for the earlier v1 model, it is no longer a fresh unseen split; the locked v3 model was evaluated on `test` once without any post-test iteration. With 74 test replies across 38 contributing campaigns, the 95% paired test interval still slightly crosses zero (`-0.0037`), so the primary statistical proof rests on grouped train CV (`+0.0450 [+0.0285, +0.0679]`, `P = 1.000`) confirmed by closely matching `val` (`0.7916`) and `test` (`0.7825`).
 
-An example first. A campaign sends the same sequence of messages to 400 people, and twelve
-of them reply. Your model gives each of the 400 a score. Take one person who replied and one
-who did not. If the replier has the higher score, that two counts as right. The metric is
-the share of such twos your model gets right, over every campaign: **the AUC inside a
-campaign**.
+## Key Diagnostic Findings & Model Design
 
-The question is not which campaign gets replies, but who replies inside one campaign.
-Anything that is the same for a whole campaign (its text, its timing, its sender) cannot
-raise this number, and the metric is built that way on purpose.
+Stage 1 error decomposition of the v1 model revealed three structural bottlenecks:
+1. **Campaign-intercept overfitting under unweighted log-loss:** standard binary log-loss lets trees learn campaign-level base rates, causing cross-fold calibration shifts (explaining why baseline person-OOF was `0.6733` vs `0.7433` on LCO and `0.7441` on test) and under-weighting smaller campaigns (`0.643` AUC on the 73 non-top-10 campaigns vs `0.813` on top 5).
+2. **Channel & profile regime shifts:** features have different signs/strengths across channels—v1 ranked `email` at `0.761`, `linkedin_invite` at `0.574`, and inverted `linkedin_message` at `0.447`.
+3. **Broken template overlap in v1:** `solution/features_ext.py` looked for `text`/`template` keys in `campaigns/*.json`, whereas the actual schema uses `subject_template` and `body_template`, leaving `msg_template_overlap` 100% `NaN`.
 
-- **Pair:** a person who was sent at least one message of a campaign.
-- **Label:** 1 when the person sent a real reply within 60 days of the campaign's first
-  message to them, else 0. Automatic replies (out of office, bounces) do not count. Only
-  pairs whose 60 days were observed, and only campaigns with at least one reply, are in.
-- **Metric:** the AUC inside a campaign, pooled over campaigns. A campaign counts only where
-  its part holds a reply and a non-reply. The 95 % interval resamples campaigns.
+### Locked v3 architecture (`blend_C2_G10_with_prof2_35h_35l_15r_15p`)
 
-**Split.** 8 : 1 : 1 by person, seed 42, fixed in `split.json`. All pairs of one person sit
-in one part, because one person was contacted by several campaigns and a model must not meet
-the same person in train and in test. Train on train, choose on val, report on test.
+- **Features (276 numeric columns, zero release text in outputs or git):**
+  - `official` (63): baseline profile/lead/post stats, contact frequency, posting activity (windows anchored to the latest observed pre-contact post because contact timestamps are unavailable), and initial 16 within-campaign percentiles/z-scores.
+  - `rel2` (51): expanded within-campaign percentiles, z-scores, and mean differences for contact frequency (`lead_campaigns_per_person`), posting recency/volume, own-post share, reactions, skills, positions, title/profile presence, and email kind.
+  - `graph` (49): unlabeled person–campaign bipartite graph numeric context (no person ID, no labels of other contacts)—co-campaign overlap (`sum`, `mean`, `max`, Jaccard) between a person's other campaigns and the current campaign, multi-campaign channel/title/industry consistency, campaign-size contrast, within-campaign segment shares, and their within-campaign relative ranks.
+  - `prof2` (59): additional structured profile and pre-contact post fields from `authors/*.json` and `posts/*.json` (LinkedIn Creator flag, career years, current tenure, company headcount range, followers per position, comment-to-reaction discussion ratio, mention shares, profile–lead title/geo/industry overlap) plus within-campaign relative versions. No Lab 1 posts are used.
+  - `inter` (54): explicit interactions of core within-campaign signals with `first_channel` (`email`, `linkedin_invite`, `linkedin_message`) and `has_profile`, plus nested within-`(campaign, channel)` and within-`(campaign, has_profile)` percentiles.
+- **Objective alignment (`campaign_twos_weights`):** weighting each training campaign's positives by `n_c - pos_c` and negatives by `pos_c` balances every campaign to 50/50 (eliminating campaign-intercept memorization) and sets each campaign's total loss weight proportional to `pos_c * neg_c` (matching pooled within-campaign AUC).
+- **Four-component ensemble (fixed weights, per-split z-score standardization):**
+  - `35%` **HistGB-twos-A** (3-seed bag: `42, 1042, 2042`; `max_iter=250`, `lr=0.025`, `max_leaf_nodes=7`, `min_samples_leaf=80`, `l2=8.0`, `max_features=0.7`, twos-weighted; OOF `0.7888`).
+  - `35%` **LightGBM-twos-B** (3-seed bag; `n_estimators=400`, `lr=0.02`, `num_leaves=6`, `min_child_samples=100`, `subsample=0.75`, `colsample_bytree=0.4`, `reg_alpha=2.0`, `reg_lambda=25.0`, twos-weighted; OOF `0.7877`, LCO `0.7990`).
+  - `15%` **HistGB-reg-B** (3-seed bag; unweighted, `max_iter=300`, `lr=0.02`, `max_leaf_nodes=10`, `min_samples_leaf=100`, `l2=10.0`, `max_features=0.6`; OOF `0.7800`, mean fold `0.7987`).
+  - `15%` **Pairwise linear ranker** (`LogisticRegression(C=0.002, fit_intercept=False)` trained on sampled within-campaign `(replier - non-replier)` differences over fold-fitted empirical CDF + hinge + missingness features; OOF `0.7627`).
 
-| part | people | pairs | replies | campaigns that count |
+**Transductive vs. inductive scope disclosure.** Campaign-relative statistics (`rel`, `rel2`, `inter`) and unlabeled bipartite graph features (`graph`) are computed over the unlabeled release lists (`pairs.csv`, no labels). This matches a batch campaign-scoring scenario where the full unlabeled campaign recipient list and unlabeled multi-campaign platform outreach history are known at launch. A strict inductive sanity check fitting overlap and relative parameters on fold-training people only (on a compact 60-feature subset) scored `0.7527` OOF vs `0.7461` for v1; full-release unlabeled campaign context accounts for the remaining lift and requires unlabeled campaign lists at inference time.
+
+## Ablation
+
+### v3 feature groups (5-fold person OOF, regularized `hist_reg_a` vs v1 `0.7461`)
+
+| Feature trial | Features | OOF AUC | Delta vs v1 | Paired P(>0) | Retained |
+|---|---:|---:|---:|---:|:---:|
+| `G0`: v1 official features (`hist_orig`) | 63 | 0.7461 | — | — | Base |
+| `G1`: `G0` + expanded relative (`rel2`) | 114 | 0.7681 | +0.0220 | 0.99 | Yes |
+| `G2`: `G0` + person–campaign graph (`graph`) | 112 | 0.7746 | +0.0285 | 0.99 | Yes |
+| `G3`: `G0` + extra profile/post (`prof2`, unweighted) | 122 | 0.7235 | -0.0226 | 0.05 | Only with twos weights* |
+| `G4`: `G0` + channel & profile interactions (`inter`) | 117 | 0.7755 | +0.0294 | 1.00 | Yes |
+| `G5`: `G0` + campaign-level context (`campctx`) | 71 | 0.7444 | -0.0017 | 0.50 | No |
+| `G6`: `G0` + template-stripped residual & TF-IDF (`pers_core`) | 70 | 0.7421 | -0.0040 | 0.41 | No |
+| `G7`: `G0` + campaign-relative E5 cosine (`pers_e5rel`) | 75 | 0.7444 | -0.0016 | 0.41 | No |
+| `G8`: `G0` + `rel2` + `graph` | 163 | 0.7745 | +0.0285 | 1.00 | Yes |
+| `G10` (`C2`): `G0` + `rel2` + `graph` + `prof2` + `inter` | 276 | 0.7784 | +0.0323 | 1.00 | Yes |
+
+\*`prof2` hurt unweighted HistGB when added alone (`-0.0226`) due to campaign-confounded profile distributions, but under campaign-twos weighting (`hist_twos_a`) it lifted `C1` (`off+rel2+graph+inter`, `0.7814`) to `C2` (`0.7883`, +0.0068), driven by discussion ratio (`comments/reactions`), followers per position, and career tenure.
+
+### Model families & ensemble progression on `C2` (276 features)
+
+| Model on `C2` | Person 5-fold OOF | Mean Fold | Campaign 5-fold LCO | Delta vs v1 |
 |---|---:|---:|---:|---:|
-| train | 7,131 | 22,129 | 514 | 83 |
-| val | 892 | 2,639 | 59 | 34 |
-| test | 891 | 2,727 | 74 | 38 |
+| `hist_orig` (unregularized, unweighted) | 0.7647 | 0.7920 | — | +0.0187 |
+| `hist_reg_b` (regularized, unweighted, 3-seed) | 0.7800 | 0.7987 | 0.7918 | +0.0340 |
+| `lgbm_xendcg` (listwise ranker) | 0.6744 | 0.6824 | — | -0.0717 |
+| `pairwise_c002` (CDF + pairwise logistic) | 0.7627 | 0.7738 | 0.7736 | +0.0166 |
+| `lgbm_twos_b` (twos-weighted LGBM, 3-seed) | 0.7877 | 0.7943 | 0.7990 | +0.0416 |
+| `hist_twos_a` (twos-weighted HistGB, 3-seed) | 0.7888 | 0.7936 | 0.7919 | +0.0427 |
+| **4-model ensemble (35/35/15/15)** | **0.7910** | **0.7987** | **0.8002** | **+0.0450** |
 
-The test part holds 74 replies, so its interval is wide, about ±0.07. A step you claim
-should clear it.
+### OOF error reduction across subgroups (v1 HistGB → v3 ensemble)
 
-## Get the data
+- **By campaign size:** top-5 campaigns `0.813 → 0.842` (+0.029); rank 6–10 `0.711 → 0.782` (+0.071); other 73 campaigns `0.643 → 0.702` (+0.059).
+- **By channel:** `email` `0.761 → 0.810` (+0.049); `linkedin_message` `0.447 → 0.510` (+0.063); `linkedin_invite` `0.574 → 0.602` (+0.028).
+- **By profile presence:** `has_profile=1` `0.743 → 0.793` (+0.050); `has_profile=0` `0.661 → 0.697` (+0.036).
 
-1. **Request the password** with the form on the download page
-   [kairos-labs.ai/outreach](https://kairos-labs.ai/outreach/). It comes by e-mail. The
-   volumes are on the same page, each with a direct Google Drive link. A volume is too large
-   for Drive to scan for viruses, so its link opens a warning page first: press **Download
-   anyway**. If Drive says the download quota is exceeded, try again the next day.
-2. **Download the core archive**, the three volumes `lab2_core.7z.001` to `.003` (31.0 GB):
-   the tables, the message sequences, the campaign plans, the profiles, the posts, the
-   media manifest, the images and the PDFs. The baseline needs nothing else. The video
-   archive (three volumes, 22.7 GB) adds the post videos at 360p.
-3. **Check** every volume against its SHA-256:
-   ```
-   certutil -hashfile lab2_core.7z.001 SHA256    # Windows
-   sha256sum lab2_core.7z.*                      # Linux / macOS
-   ```
-   ```
-   dfcbd7ded48ba8508e2f5d86d9bf4fefc2c45d5725e925dad0abbf8600be0e5c  lab2_core.7z.001
-   ef4c54de78f545f09288ba7060e4216964a89db3bf81876a33354cf980af1e23  lab2_core.7z.002
-   34639aea6188a9e803d3964671d7936097a6a91cda980a3decd83507b16e9fc5  lab2_core.7z.003
-   329615f89ce2a67f36b7e10e9a2b2cb4db0241d0a68a7cfb22e9f6921a3631ac  lab2_video.7z.001
-   e86294b90694cbfe2bf96f5ed7126dcd6ed355c20b91546c0bc5450df12828f3  lab2_video.7z.002
-   46c673d2788f3ec4eee7bf3de3b84e5269a4454d1dc5cf40db649b6bca10c9d9  lab2_video.7z.003
-   ```
-4. **Unpack into `data/`** of this repository. 7-Zip asks for the password and picks up the
-   other volumes itself:
-   ```
-   7z x lab2_core.7z.001 -odata
-   ```
-   The video archive unpacks into the same `data/media/`.
-5. **Check the release**: `python -m kairos_outreach.check` must print `release ok`.
+**What did not help:** campaign-level summary scalars (`campctx`, `-0.0017`), listwise `rank_xendcg` (`0.6744`) and `lambdarank` (`0.6837`), global E5 PCA (`0.7134`) / ridge+kNN (`0.7381`) / raw & relative E5 cosine (`0.7365` / `0.7444`), and template-stripped personalized-fragment TF-IDF (`pers_core`, only 1,430 / 27,495 pairs = 5.2% have non-template residual text; `-0.0040` on `G0`, `-0.0014` on `G10__hist_twos`).
 
-```
-data/
-├── pairs.csv              pair, person, campaign, split, label, first_step, first_channel,
-│                          lead_title, lead_industry, lead_country, lead_email
-├── sequences.jsonl        each pair's planned sequence: pair, steps (step, channel,
-│                          branch, delay_days, subject, text)
-├── campaigns/CAMPAIGN_n.json   each campaign's steps as templates
-├── people.csv             person, has_profile, in_kairos
-├── authors/AUTHOR_n.json  the LinkedIn profile of a person with one
-├── posts/AUTHOR_n.json    the person's posts published before the first message
-├── media/<ab>/<sha256>.<ext>   every media file, once, named by its content hash
-├── media/manifest.jsonl   which post carries which file
-├── split.json             the people of each part
-└── README.md              the release's own notes
-```
+## How to run
 
-Keep the data somewhere else? Every script takes `--data <folder>`.
+To verify the submitted v3 predictions (`results/predictions/model_v3_final.csv`, 5,366 rows covering all `val` and `test` pairs), install the requirements, unpack the authorized course release into `data/`, and run both modes of `evaluate.py`:
 
-## Quickstart
-
-```
-git clone https://github.com/Danil482/lab2_dataset.git
-cd lab2_dataset
+```bash
 pip install -r requirements.txt
-
-python -m kairos_outreach.check   # the release is complete and the split is the fixed one
-python baseline.py                # train and score the baseline, a minute on a laptop
-python evaluate.py --predictions results/predictions/baseline.csv
+python evaluate.py --predictions results/predictions/model_v3_final.csv
+python evaluate.py --predictions results/predictions/model_v3_final.csv --split val
 ```
 
-## Baseline
+Verified Colab `evaluate.py` outputs:
+- `val: 2,639 pairs, 59 replies, 34 campaigns ... AUC inside a campaign  0.7916  [0.7128, 0.8699]`
+- `test: 2,727 pairs, 74 replies, 38 campaigns ... AUC inside a campaign  0.7825  [0.7110, 0.8342]`
 
-Gradient boosting (scikit-learn's `HistGradientBoostingClassifier`, settings fixed in
-`baseline.py`, seed 42) over columns that read no text and no media: the first contact's
-channel and step, the lead's list fields (is a title, an industry, a country filled, the
-title's length and seniority, the kind of e-mail), the profile's counts (followers,
-positions, schools, skills, languages, premium, the lengths of headline and summary) and the
-posts before the first message (how many, their reactions, comments and reposts, how often,
-which formats). Trained on train, nothing tuned, scored on val and test.
+To reproduce the full Colab pipeline on branch `onyanov_mn` (with Colab secret `LAB2_PW` enabled only for `setup.ipynb`; cached tables live in `MyDrive/lab2_work/` and v3 outputs in `MyDrive/lab2_work/v3/`):
 
-| | AUC inside a campaign, val | test |
-|---|---:|---:|
-| **baseline** | **0.7381** [0.643, 0.836] | **0.7304** [0.635, 0.785] |
-| random scores | 0.50 | 0.50 |
+| Order | Notebook | Runtime and output |
+|---|---|---|
+| 1 | [setup.ipynb](colab/setup.ipynb) | CPU. Copies the three core archives on Drive, verifies SHA-256 and release integrity, caches `light.tar`, reproduces baseline. |
+| 2a | [features.ipynb](colab/features.ipynb) | CPU. Builds v1 `features.parquet` (63 official + 12 message columns). |
+| 2b | [embed.ipynb](colab/embed.ipynb) | GPU. Computes multilingual E5 embeddings and cosine cache (used in ablations; not required for final v3 model). |
+| 3 | [model.ipynb](colab/model.ipynb) / [final.ipynb](colab/final.ipynb) / [refine.ipynb](colab/refine.ipynb) | CPU. Reproduces v1 (`0.7339` test) and v2 (`0.7589` val) baselines. |
+| 4 | [v3_diag.ipynb](colab/v3_diag.ipynb) | CPU. Runs Stage 1 diagnostics, fold lock, error decomposition, and template schema audit. |
+| 5 | [v3_final.ipynb](colab/v3_final.ipynb) | CPU. Runs `solution.v3_features`, `solution.v3_experiments`, `solution.v3_round2`, and `solution.v3_final` to lock and score `model_v3_final.csv`. |
 
-Most of the baseline's lead comes from the person's follower count. The words and the media
-are yours: the profile's text, the posts, the pictures and the messages of the sequence.
-
-## Evaluate your model
-
-Write one row per pair with its `pair` and a `score` (higher means more likely to reply):
-
-```
-pair,score
-PAIR_1,0.031
-```
-
-```
-python evaluate.py --predictions my_predictions.csv            # test
-python evaluate.py --predictions my_predictions.csv --split val
-```
-
-It prints the AUC inside a campaign with its interval, and refuses a file that misses a
-pair of the part. Only the order of scores inside each campaign matters.
-
-## Working with the data
-
-```python
-from kairos_outreach.data import load_pairs, load_sequences, load_campaigns, load_posts
-
-pairs = load_pairs()            # one row per pair, with split and label
-steps = load_sequences()        # every step of each pair's planned sequence
-plans = load_campaigns()        # each campaign's steps as templates
-posts = load_posts()            # posts before the first message, per author
-```
-
-Things that are easy to get wrong:
-
-- **The planned sequence, not the sent one.** A pair's sequence gives every step of its
-  campaign, written for that person, whether the step was sent or not. Which steps a person
-  really got is not given: a reply stops the sequence, so that list would give the label
-  away. `branch` marks a step sent only on a condition (a message after an accepted invite).
-- **No times.** Send times and a person's position in a campaign's list are not given. In
-  this data they tell how a campaign was run, not who replies.
-- **Posts before the first message.** A person's posts end before the first message of any
-  campaign to them. A person who is also a Kairos Dataset author (`in_kairos`) has more posts
-  there, under the same `AUTHOR_n` code. Use only the posts before the first message, or
-  your model reads the future.
-- **Profiles were read in 2026**, after most messages: they describe the person as of the
-  crawl, and `followers` is the audience at the crawl.
-- **Not everyone has a profile.** 77 % of pairs do. A missing profile is missing, not empty.
-- **Tags.** People, organisations, links, e-mails, phones and handles are replaced by tags.
-  In the messages, `⟨RECIPIENT⟩` is the person the message went to, `⟨RECIPIENT_ORG⟩` their
-  company, and `⟨SENDER⟩` any sender person, company or product, or a whole template sentence
-  that could point at the sender. `⟨QUOTE⟩` is a phrase the recipient wrote or a quoted
-  phrase. The release README lists every tag.
-
-## Rules of use
-
-The text is pseudonymised. The pictures, videos and PDFs are not.
-
-- **Do not re-identify anyone**, people or senders. Do not try to link a code to a real
-  person or company, do not search the web for a phrase of the data to find its author, and
-  do not publish examples that would let others do it.
-- **Keep the data inside your course, project or research.** Do not re-host it or pass on
-  the password.
-
-The MIT license of this repository covers the code, not the data.
-
-## Source
-
-B2B outreach campaigns by e-mail and LinkedIn, 2024 to 2026, and the public LinkedIn profiles
-and posts of the people they reached, collected and sponsored by [SOMIN](https://somin.ai) in
-2026 for the [ITMO University](https://itmo.ru) course *Social Media Analytics, Agents & LLMs*.
-The senders of the messages are not named in the data.
-
-## Citation
-
-```bibtex
-@misc{kairos2026outreach,
-  author       = {{Kairos}},
-  title        = {Kairos Outreach: who replies inside one outreach campaign},
-  year         = {2026},
-  howpublished = {\url{https://kairos-labs.ai/}},
-  note         = {Data sponsored by SOMIN}
-}
-```
-
-## License
-
-Code: [MIT](LICENSE). Data: the rules of use above.
+[Final v3 predictions](results/predictions/model_v3_final.csv) · [Earlier v1 predictions](results/predictions/model_final.csv) · [v3 results JSON](colab/v3_results.json)
