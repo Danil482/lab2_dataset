@@ -6,13 +6,14 @@ The experiment compares the course baseline, numeric CatBoost, CatBoost with lex
 
 ## Reproduce
 
-Use Python 3.12. Request access through [Kairos Outreach](https://kairos-labs.ai/outreach/), verify the three core volumes and extract them into `data/` following the [original instructions](UPSTREAM_README.md). The optional video archive is unused.
+Use Python 3.12. Request access through [Kairos Outreach](https://kairos-labs.ai/outreach/), place the three original core volumes in `data/archives/` and run the commands below. The unpacker checks each SHA-256 against the [original instructions](UPSTREAM_README.md) and reads the password locally from the prompt or a git-ignored `.password` file. Skip unpacking if `data/pairs.csv` is already present. The optional video archive is unused.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-lab.txt
 python -m unittest discover -s tests -v
+python unpack.py
 python run_lab.py
 ```
 
