@@ -1,0 +1,36 @@
+{
+  "selected": "graph",
+  "criterion": "maximum validation AUC among the shortlisted models",
+  "oof_partitions": 4,
+  "folds_per_partition": 5,
+  "shortlist": {
+    "choice model with baseline": {
+      "train_oof_mean": 0.8140735798591275,
+      "val_auc": 0.7855960264900662
+    },
+    "pair": {
+      "train_oof_mean": 0.8203631190708353,
+      "val_auc": 0.7948675496688742
+    },
+    "pair with activity and trees": {
+      "train_oof_mean": 0.8252677942381565,
+      "val_auc": 0.7912251655629139
+    },
+    "choice model with campaign overlap and baseline": {
+      "train_oof_mean": 0.8409670411017243,
+      "val_auc": 0.8211920529801324
+    },
+    "graph": {
+      "train_oof_mean": 0.8474229461420792,
+      "val_auc": 0.8253311258278145
+    },
+    "pair with overlap and activity": {
+      "train_oof_mean": 0.8515703169898017,
+      "val_auc": 0.8190397350993377
+    },
+    "pair with overlap and activity, without baseline": {
+      "train_oof_mean": 0.8584448775205509,
+      "val_auc": 0.8160596026490067
+    }
+  }
+}
