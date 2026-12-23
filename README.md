@@ -1,4 +1,4 @@
-**Test within-campaign AUC 0.7339** against 0.7441 for the baseline in the same Colab run. Validation AUC rose from 0.7394 to **0.7530**.
+**Official test within-campaign AUC 0.7339** for histogram boosting, against 0.7441 for the same-run baseline. A follow-up blend scored **0.7589 on validation**. Its test AUC remains unmeasured.
 
 # Kairos Outreach · Mikhail Onyanov
 
@@ -12,13 +12,14 @@ Each score is the pooled AUC over replier/non-replier comparisons within campaig
 |---|---:|---:|---:|
 | Published baseline | — | 0.7381 [0.643, 0.836] | 0.7304 [0.635, 0.785] |
 | Baseline, this run | 0.6733 [0.6271, 0.7040] | 0.7394 [0.6434, 0.8401] | 0.7441 [0.6467, 0.7978] |
-| **Selected model** | **0.7461 [0.6731, 0.7855]** | **0.7530 [0.6919, 0.7978]** | **0.7339 [0.6548, 0.7910]** |
+| Official histogram booster | **0.7461 [0.6731, 0.7855]** | **0.7530 [0.6919, 0.7978]** | **0.7339 [0.6548, 0.7910]** |
+| Follow-up equal-weight blend | **0.7465 [0.6970, 0.7792]** | **0.7589 [0.6824, 0.8175]** | Unmeasured |
 
-The selected model gained 0.0728 AUC on grouped CV and 0.0136 on validation. Test AUC fell by 0.0102 against the same-run baseline. The test set has 74 replies and 38 contributing campaigns, so the estimate has a wide interval. The test result did not establish an improvement.
+The official histogram booster gained 0.0728 AUC on grouped CV and 0.0136 on validation. Test AUC fell by 0.0102 against the same-run baseline. The test set has 74 replies and 38 contributing campaigns, so the estimate has a wide interval. The test result did not establish an improvement.
 
 ## Model
 
-The final model uses scikit-learn's histogram gradient boosting classifier with the baseline settings, seed 42, and 63 numeric features. The baseline contributes 36 features. Six lead features capture contact frequency, industry/country frequency, and role indicators. Five activity features describe the latest post, original-post share, and posting volume. The 30-, 90-, and 365-day windows end at the latest observed post because contact timestamps are unavailable.
+The official test model uses scikit-learn's histogram gradient boosting classifier with the baseline settings, seed 42, and 63 numeric features. The baseline contributes 36 features. Six lead features capture contact frequency, industry/country frequency, and role indicators. Five activity features describe the latest post, original-post share, and posting volume. The 30-, 90-, and 365-day windows end at the latest observed post because contact timestamps are unavailable.
 
 Sixteen campaign-relative features express profile, audience, activity, title and planned-message measurements as within-campaign percentiles and z-scores. These statistics and lead frequencies use the unlabeled release, including held-out pairs. Profiles reflect the crawl date. Posts come from the pre-contact feed in this release.
 
@@ -40,7 +41,11 @@ Each trial adds one group to the strongest feature set retained at that point. T
 | Fold-fitted E5 PCA components | 0.7134 | −0.0327 | No |
 | Cross-fitted E5 ridge and nearest-neighbor scores | 0.7381 | −0.0080 | No |
 
-On the retained features, binary LightGBM scored 0.7379, campaign-weighted LightGBM 0.7326 and LambdaRank 0.6837. The best blend scored 0.7424. The final classifier uses the four retained feature groups. [All trials and confidence intervals](colab/results.json)
+On the retained features, binary LightGBM scored 0.7379, campaign-weighted LightGBM 0.7326 and LambdaRank 0.6837. The best LambdaRank blend scored 0.7424. The final classifier uses the four retained feature groups. [All trials and confidence intervals](colab/results.json)
+
+## Follow-up experiment
+
+With the same 63 features and person-grouped folds, a shallower histogram booster scored 0.7403 on CV. A regularized linear ranker trained on sampled differences between repliers and non-repliers within each campaign scored 0.7333. Averaging the two decision scores with equal weights raised CV to 0.7465, a gain of 0.00049 over the official booster. The blend then scored 0.7589 on validation, a gain of 0.0060. Its predictions cover validation and test, but only validation was evaluated. [Experiment results](colab/refine_cv_results.json) · [Blend predictions](results/predictions/model_refined.csv)
 
 ## How to run
 
@@ -63,3 +68,9 @@ For a complete Colab run, use the `onyanov_mn` branch and enable the Colab secre
 | 4 | [final](colab/final.ipynb) | CPU. Locks the selection, refits it and writes the scores and report. |
 
 [Submitted predictions](results/predictions/model_final.csv)
+
+To reproduce the follow-up after finishing the Colab pipeline, run this command from the repository root with `data/pairs.csv` available. It reads the feature cache and original CV result, then writes the blend scores and follow-up report to the work directory.
+
+```bash
+python -m solution.refine_cv --data data --work /content/drive/MyDrive/lab2_work
+```
