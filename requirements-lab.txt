@@ -1,0 +1,6 @@
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+catboost==1.2.10
+py7zr==1.1.4
+multivolumefile==0.2.3

@@ -8,3 +8,8 @@ __pycache__/
 .venv/
 .idea/
 .vscode/
+
+.password*
+.env312/
+*.7z*
+.ipynb_checkpoints/
