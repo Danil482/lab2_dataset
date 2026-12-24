@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction import DictVectorizer
-from sklearn.linear_model import LogisticRegression
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.preprocessing import StandardScaler
 
@@ -78,6 +78,7 @@ def features(rows, base, train):
         same = fields.groupby(["campaign"] + keys).train.transform("sum") - fields.train
         x["frequency_" + "_".join(keys)] = np.log((same + 1) / (total + 1))
     x["similarity"] = similarity(rows, base.bio, train)
+    x["shared_reach"] = x.followers_log.fillna(0).clip(6, 8)
     return x.fillna(0)
 
 
@@ -85,7 +86,8 @@ def examples(rows, values):
     for row, fields in zip(rows.itertuples(), values.to_dict("records"), strict=True):
         item = {**fields, f"campaign={row.campaign}": 4}
         for key, value in fields.items():
-            item[f"campaign={row.campaign}/{key}"] = value
+            if not key.startswith("shared_"):
+                item[f"campaign={row.campaign}/{key}"] = value
             item[f"channel={row.first_channel}/{key}"] = value
         yield item
 
@@ -100,8 +102,8 @@ def predict(rows, base):
     fit.indices = fit.indices.astype(np.int32)
     fit.indptr = fit.indptr.astype(np.int32)
     query = encoder.transform(examples(rows[~train], x[~train]))
-    model = LogisticRegression(C=.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
-    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1., .4)
+    model = LogisticRegression(C=0.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
+    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1., 0.4)
     model.fit(fit, rows.loc[train, "label"], sample_weight=weights)
     return rows.loc[~train, ["pair"]].assign(score=model.decision_function(query))
 
