@@ -2,6 +2,8 @@
 
 # Kairos Outreach
 
+[Lab 2 report](report.docx) · [Reproduce R4 and R4 + G2](README_G2.md)
+
 **Inside one outreach campaign, who replies?**
 
 27,495 (person, campaign) pairs · 647 replies · 85 campaigns · 8,914 people · 6,254 LinkedIn profiles with 94,366 posts
