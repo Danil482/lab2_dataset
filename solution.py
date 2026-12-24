@@ -48,9 +48,15 @@ def load(data, split):
     contact = pd.MultiIndex.from_arrays([rows.pair, pd.to_numeric(rows.first_step), rows.first_channel])
     base["first_length"] = np.log1p(sizes.reindex(contact).to_numpy())
     profiles = {}
+    headlines = {}
     for person in rows.loc[base.has_profile.eq(1), "person"].unique():
         profile = load_profile(person, data)
+        headlines[person] = profile.get("headline") or ""
         profiles[person] = " ".join(profile.get(k) or "" for k in ("headline", "summary"))
+    headline = rows.person.map(headlines).fillna("").str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
+    senior = (r"(?i)\b(?:founder|co.?founder|owner|ceo|cto|chief|president|manager|partner|director|"
+              r"head|vp|vice president|principal|entrepreneur|investor)\b")
+    base["senior"] = headline.str.contains(senior).astype(float)
     profile_text = rows.person.map(profiles).fillna("")
     terms = r"(?i)\b(?:engineering|software|developer|product|technology)\b"
     base["tech"] = profile_text.str.contains(terms).astype(float)
@@ -102,7 +108,7 @@ def features(rows, base, train, tfidf):
     x["shared_length"] = base.first_length
     x["shared_rate"] = base.post_rate
     x["shared_interval"] = base.interval
-    x["email_discussed"] = base.discussed
+    x["mail_discussed"] = base.discussed
     x["comments"] = np.log1p(base.comments_mean)
     x["own"] = base.n_own_posts.notna().astype(float)
     x["share"] = base.n_own_posts / (base.n_posts_with_reposts + 1)
@@ -132,6 +138,12 @@ def features(rows, base, train, tfidf):
     experience = (rank("n_positions") + skills) / 2
     activity = (rank("n_posts_with_reposts") + rank("reactions_log_mean")) / 2
     reach = (x.shared_reach - 6) / 2
+    impact = (rank("comments_mean") + rank("reactions_log_mean")) / 2
+    no_title = 1 - x.has_title
+    x["mail_impact"] = no_title * impact
+    x["mail_reach"] = no_title * reach
+    x["mail_role"] = no_title * base.senior
+    x["mail_attention"] = reach * (impact - rank("post_rate"))
     x["li_tech"] = base.tech
     x["li_posts"] = np.log1p(base.n_posts_with_reposts)
     x["li_senior"] = base.title_senior
@@ -145,11 +157,12 @@ def features(rows, base, train, tfidf):
 
 def examples(rows, values):
     for row, fields in zip(rows.itertuples(), values.to_dict("records"), strict=True):
-        discussed = fields.pop("email_discussed")
         item = {f"campaign={row.campaign}": 4}
-        if row.first_channel == "email":
-            item["email_discussed"] = discussed
         for key, value in fields.items():
+            if key.startswith("mail_"):
+                if row.first_channel == "email":
+                    item[key] = value
+                continue
             if key.startswith("li_"):
                 if row.first_channel != "email":
                     item[f"channel={row.first_channel}/{key}"] = value
