@@ -43,6 +43,10 @@ def load(data, split):
     text = steps.subject.fillna("") + " " + steps.text.fillna("")
     plans = text.str.replace(r"⟨[^⟩]*⟩", " ", regex=True).groupby(steps.pair).agg(" ".join)
     base["plan"] = rows.pair.map(plans).fillna("")
+    keys = ["pair", "step", "channel"]
+    sizes = steps.assign(size=text.str.strip().str.len()).drop_duplicates(keys).set_index(keys)["size"]
+    contact = pd.MultiIndex.from_arrays([rows.pair, pd.to_numeric(rows.first_step), rows.first_channel])
+    base["first_length"] = np.log1p(sizes.reindex(contact).to_numpy())
     profiles = {}
     for person in rows.loc[base.has_profile.eq(1), "person"].unique():
         profile = load_profile(person, data)
@@ -95,6 +99,7 @@ def percentile(rows, values, train):
 def features(rows, base, train, tfidf):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
+    x["shared_length"] = base.first_length
     x["shared_rate"] = base.post_rate
     x["shared_interval"] = base.interval
     x["email_discussed"] = base.discussed
