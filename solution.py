@@ -13,6 +13,8 @@ from sklearn.preprocessing import StandardScaler
 from kairos_outreach.data import load_pairs, load_posts, load_profile
 from kairos_outreach.features import build
 
+CARD = ["has_title", "has_country", "has_industry"]
+
 
 def load(data, split):
     rows = load_pairs(data)
@@ -37,12 +39,14 @@ def load(data, split):
     return rows, base.drop(columns=["label", "split", "person", "campaign"])
 
 
-def similarity(rows, bio, train):
+def email_similarity(rows, bio, train):
     tfidf = TfidfVectorizer(min_df=3, max_features=24000, sublinear_tf=True)
     tfidf.fit(bio[train].drop_duplicates())
     vectors = tfidf.transform(bio)
     result = np.zeros(len(rows))
-    for group in rows.groupby(["campaign", "first_channel"]).indices.values():
+    email = rows.first_channel.eq("email").to_numpy()
+    for group in rows.groupby("campaign").indices.values():
+        group = group[email[group]]
         reference = group[train[group]]
         if not len(reference):
             continue
@@ -68,12 +72,10 @@ def percentile(rows, values, train):
 def features(rows, base, train):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
-    x["posts"] = np.log1p(base.n_own_posts)
     x["comments"] = np.log1p(base.comments_mean)
     x["own"] = base.n_own_posts.notna().astype(float)
     x["share"] = base.n_own_posts / (base.n_posts_with_reposts + 1)
     x["discussion"] = x.comments - base.reactions_log_mean
-    x["visibility"] = x.followers_log * x.has_title
     dates = base.recent[train].groupby(rows.campaign[train])
     limit = rows.campaign.map(dates.quantile(.9).where(dates.count() >= 8))
     x["active"] = base.recent.notna().astype(float)
@@ -81,18 +83,14 @@ def features(rows, base, train):
         delta = anchor - base.recent
         x[name] = np.sign(delta) * np.log1p(abs(delta))
 
-    fields = rows[["campaign", "first_channel", "lead_email", "first_step"]].copy()
-    fields["train"] = train.astype(int)
-    card = ["has_title", "has_country", "has_industry"]
-    fields[card] = x[card]
-    route = ["first_channel", "lead_email", "first_step"]
-    total = fields.groupby("campaign").train.transform("sum") - fields.train
-    for keys in [["has_title"], *[[key] for key in route], card, route, card + route]:
-        same = fields.groupby(["campaign"] + keys).train.transform("sum") - fields.train
-        x["frequency_" + "_".join(keys)] = np.log((same + 1) / (total + 1))
+    contact = rows[["campaign", "first_channel", "lead_email", "first_step"]].copy()
+    contact[CARD] = x[CARD]
+    counted = pd.Series(train.astype(int), index=rows.index)
+    total = counted.groupby(rows.campaign).transform("sum") - counted
+    same = counted.groupby([contact[key] for key in contact]).transform("sum") - counted
+    x["frequency"] = np.log((same + 1) / (total + 1))
 
-    x["similarity"] = similarity(rows, base.bio, train)
-
+    x["similarity"] = email_similarity(rows, base.bio, train)
     x["shared_reach"] = x.followers_log.fillna(0).clip(6, 8)
     x["shared_premium"] = base.premium
 
@@ -115,6 +113,8 @@ def examples(rows, values):
             if not key.startswith("shared_"):
                 item[f"campaign={row.campaign}/{key}"] = value
             item[f"channel={row.first_channel}/{key}"] = value
+        item[f"pattern={row.pattern}"] = 1.5
+        item[f"pattern={row.campaign}/{row.pattern}"] = 2
         yield item
 
 
@@ -123,6 +123,9 @@ def predict(rows, base):
     x = features(rows, base, train)
     scaler = StandardScaler().fit(x[train])
     x = pd.DataFrame(scaler.transform(x).clip(-4, 4), columns=x.columns, index=rows.index)
+    rows = rows.copy()
+    mask = base[CARD].astype(int).astype(str).agg("".join, axis=1)
+    rows["pattern"] = rows.first_channel + "/" + mask
     encoder = DictVectorizer()
     fit = encoder.fit_transform(examples(rows[train], x[train]))
     fit.indices = fit.indices.astype(np.int32)
