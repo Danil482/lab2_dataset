@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction import DictVectorizer
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.preprocessing import StandardScaler
 
@@ -19,13 +19,12 @@ def load(data, split):
     parts = json.loads((data / "split.json").read_text())["parts"]
     for part in ("train", "val", "test"):
         if set(rows.loc[rows.split.eq(part), "person"]) != set(parts[part]):
-            raise ValueError("Invalid split")
-    if rows.groupby("person").split.nunique().max() != 1 or rows.duplicated(["person", "campaign"]).any():
-        raise ValueError("Check people and contacts")
+            raise ValueError("Unexpected person split")
+    if rows.groupby("person").split.nunique().max() > 1 or rows.duplicated(["person", "campaign"]).any():
+        raise ValueError("Check contacts and split")
     rows = rows[rows.split.isin(["train", split])].reset_index(drop=True)
     rows.loc[rows.split.ne("train"), "label"] = -1
     base = build(data).set_index("pair").loc[rows.pair].reset_index(drop=True)
-    base = base.drop(columns=["label", "split", "person", "campaign"])
     posts = load_posts(data)
     dates = pd.to_numeric(posts.posted_at, errors="coerce").groupby(posts.author).max()
     base["recent"] = rows.person.map(dates.where(dates > 0)) / 86_400_000
@@ -34,7 +33,8 @@ def load(data, split):
         profile = load_profile(person, data)
         profiles[person] = " ".join(profile.get(k) or "" for k in ("headline", "summary"))[:1200]
     bio = rows.lead_title + " " + rows.lead_industry + " " + rows.person.map(profiles).fillna("")
-    return rows, base, bio.str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
+    base["bio"] = bio.str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
+    return rows, base.drop(columns=["label", "split", "person", "campaign"])
 
 
 def similarity(rows, bio, train):
@@ -52,7 +52,7 @@ def similarity(rows, bio, train):
     return result
 
 
-def numeric(rows, base, train):
+def features(rows, base, train):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
     x["posts"] = np.log1p(base.n_own_posts)
@@ -61,9 +61,9 @@ def numeric(rows, base, train):
     x["share"] = base.n_own_posts / (base.n_posts_with_reposts + 1)
     x["discussion"] = x.comments - base.reactions_log_mean
     x["visibility"] = x.followers_log * x.has_title
-    x["active"] = base.recent.notna().astype(float)
     dates = base.recent[train].groupby(rows.campaign[train])
     limit = rows.campaign.map(dates.quantile(.9).where(dates.count() >= 8))
+    x["active"] = base.recent.notna().astype(float)
     for name, anchor in [("age", base.recent[train].median()), ("gap", limit)]:
         delta = anchor - base.recent
         x[name] = np.sign(delta) * np.log1p(abs(delta))
@@ -77,6 +77,7 @@ def numeric(rows, base, train):
     for keys in [["has_title"], *[[key] for key in route], card, route, card + route]:
         same = fields.groupby(["campaign"] + keys).train.transform("sum") - fields.train
         x["frequency_" + "_".join(keys)] = np.log((same + 1) / (total + 1))
+    x["similarity"] = similarity(rows, base.bio, train)
     return x.fillna(0)
 
 
@@ -89,11 +90,9 @@ def examples(rows, values):
         yield item
 
 
-def predict(rows, base, bio, with_text=True):
+def predict(rows, base):
     train = rows.split.eq("train").to_numpy()
-    x = numeric(rows, base, train)
-    if with_text:
-        x["similarity"] = similarity(rows, bio, train)
+    x = features(rows, base, train)
     scaler = StandardScaler().fit(x[train])
     x = pd.DataFrame(scaler.transform(x).clip(-4, 4), columns=x.columns, index=rows.index)
     encoder = DictVectorizer()
@@ -101,20 +100,21 @@ def predict(rows, base, bio, with_text=True):
     fit.indices = fit.indices.astype(np.int32)
     fit.indptr = fit.indptr.astype(np.int32)
     query = encoder.transform(examples(rows[~train], x[~train]))
-    model = LogisticRegression(C=.05, solver="liblinear", max_iter=400, tol=1e-6, random_state=42)
-    model.fit(fit, rows.loc[train, "label"])
+    model = LogisticRegression(C=.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
+    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1., .4)
+    model.fit(fit, rows.loc[train, "label"], sample_weight=weights)
     return rows.loc[~train, ["pair"]].assign(score=model.decision_function(query))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--split", choices=("val", "test"), default="val")
-    parser.add_argument("--no-text", action="store_true")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    scores = predict(*load(args.data, args.split), with_text=not args.no_text)
+    scores = predict(*load(args.data, args.split))
     if not scores.pair.is_unique or not np.isfinite(scores.score).all():
-        raise ValueError("Invalid scores")
-    args.output.parent.mkdir(exist_ok=True, parents=True)
-    scores.to_csv(args.output, index=False)
+        raise ValueError("Invalid prediction")
+    output = args.output or Path("results") / f"{args.split}.csv"
+    output.parent.mkdir(exist_ok=True, parents=True)
+    scores.to_csv(output, index=False)
