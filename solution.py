@@ -117,6 +117,11 @@ def features(rows, base, train):
     experience = (rank("n_positions") + skills) / 2
     activity = (rank("n_posts_with_reposts") + rank("reactions_log_mean")) / 2
     reach = (x.shared_reach - 6) / 2
+    x["li_posts"] = np.log1p(base.n_posts_with_reposts)
+    x["li_senior"] = base.title_senior
+    x["li_manager"] = base.title_manager
+    x["li_author_reach"] = reach * x.own
+    x["li_active_reach"] = reach * x.active
     x["shared_skills"] = skills
     x["shared_activity_gap"] = reach * (activity - experience)
     return x.fillna(0)
@@ -125,10 +130,15 @@ def features(rows, base, train):
 def examples(rows, values):
     for row, fields in zip(rows.itertuples(), values.to_dict("records"), strict=True):
         discussed = fields.pop("email_discussed")
-        item = {**fields, f"campaign={row.campaign}": 4}
+        item = {f"campaign={row.campaign}": 4}
         if row.first_channel == "email":
             item["email_discussed"] = discussed
         for key, value in fields.items():
+            if key.startswith("li_"):
+                if row.first_channel != "email":
+                    item[f"channel={row.first_channel}/{key}"] = value
+                continue
+            item[key] = value
             if not key.startswith("shared_"):
                 item[f"campaign={row.campaign}/{key}"] = value
             item[f"channel={row.first_channel}/{key}"] = value
