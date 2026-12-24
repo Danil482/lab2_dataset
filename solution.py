@@ -25,7 +25,6 @@ def load(data, split):
     if rows.groupby("person").split.nunique().max() > 1 or rows.duplicated(["person", "campaign"]).any():
         raise ValueError("Check contacts and split")
     rows = rows[rows.split.isin(["train", split])].reset_index(drop=True)
-    rows.loc[rows.split.ne("train"), "label"] = -1
     base = build(data).set_index("pair").loc[rows.pair].reset_index(drop=True)
     posts = load_posts(data)
     dates = pd.to_numeric(posts.posted_at, errors="coerce").groupby(posts.author).max()
