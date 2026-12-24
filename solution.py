@@ -29,6 +29,9 @@ def load(data, split):
     posts = load_posts(data)
     dates = pd.to_numeric(posts.posted_at, errors="coerce").groupby(posts.author).max()
     base["recent"] = rows.person.map(dates.where(dates > 0)) / 86_400_000
+    own = posts[posts.own]
+    discussed = own.comments.ge(2).groupby(own.author).sum()
+    base["discussed"] = rows.person.map(discussed) / (base.n_own_posts + 3)
     steps = load_sequences(data)
     text = steps.subject.fillna("") + " " + steps.text.fillna("")
     plans = text.str.replace(r"⟨[^⟩]*⟩", " ", regex=True).groupby(steps.pair).agg(" ".join)
@@ -84,6 +87,7 @@ def percentile(rows, values, train):
 def features(rows, base, train):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
+    x["email_discussed"] = base.discussed
     x["comments"] = np.log1p(base.comments_mean)
     x["own"] = base.n_own_posts.notna().astype(float)
     x["share"] = base.n_own_posts / (base.n_posts_with_reposts + 1)
@@ -120,7 +124,10 @@ def features(rows, base, train):
 
 def examples(rows, values):
     for row, fields in zip(rows.itertuples(), values.to_dict("records"), strict=True):
+        discussed = fields.pop("email_discussed")
         item = {**fields, f"campaign={row.campaign}": 4}
+        if row.first_channel == "email":
+            item["email_discussed"] = discussed
         for key, value in fields.items():
             if not key.startswith("shared_"):
                 item[f"campaign={row.campaign}/{key}"] = value
