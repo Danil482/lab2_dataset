@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.sparse import hstack
 from sklearn.feature_extraction import DictVectorizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -32,6 +33,12 @@ def load(data, split):
     own = posts[posts.own]
     discussed = own.comments.ge(2).groupby(own.author).sum()
     base["discussed"] = rows.person.map(discussed) / (base.n_own_posts + 3)
+    days = pd.to_numeric(own.posted_at, errors="coerce") / 86_400_000
+    days = days[days > 0].sort_values()
+    history = days.groupby(own.author)
+    span = history.max() - history.min()
+    base["post_rate"] = rows.person.map(np.log1p(30 * history.size() / (span + 7)))
+    base["interval"] = rows.person.map(np.log1p(history.diff().groupby(own.author).median()))
     steps = load_sequences(data)
     text = steps.subject.fillna("") + " " + steps.text.fillna("")
     plans = text.str.replace(r"⟨[^⟩]*⟩", " ", regex=True).groupby(steps.pair).agg(" ".join)
@@ -39,15 +46,16 @@ def load(data, split):
     profiles = {}
     for person in rows.loc[base.has_profile.eq(1), "person"].unique():
         profile = load_profile(person, data)
-        profiles[person] = " ".join(profile.get(k) or "" for k in ("headline", "summary"))[:1200]
-    bio = rows.lead_title + " " + rows.lead_industry + " " + rows.person.map(profiles).fillna("")
+        profiles[person] = " ".join(profile.get(k) or "" for k in ("headline", "summary"))
+    profile_text = rows.person.map(profiles).fillna("")
+    terms = r"(?i)\b(?:engineering|software|developer|product|technology)\b"
+    base["tech"] = profile_text.str.contains(terms).astype(float)
+    bio = rows.lead_title + " " + rows.lead_industry + " " + profile_text.str[:1200]
     base["bio"] = bio.str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
     return rows, base.drop(columns=["label", "split", "person", "campaign"])
 
 
-def text_similarity(rows, base, train):
-    tfidf = TfidfVectorizer(min_df=3, max_features=24000, sublinear_tf=True)
-    tfidf.fit(base.bio[train].drop_duplicates())
+def text_similarity(rows, base, train, tfidf):
     vectors = tfidf.transform(base.bio)
     plans = tfidf.transform(base.plan)
     match = np.zeros(len(rows))
@@ -84,9 +92,11 @@ def percentile(rows, values, train):
     return result
 
 
-def features(rows, base, train):
+def features(rows, base, train, tfidf):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
+    x["shared_rate"] = base.post_rate
+    x["shared_interval"] = base.interval
     x["email_discussed"] = base.discussed
     x["comments"] = np.log1p(base.comments_mean)
     x["own"] = base.n_own_posts.notna().astype(float)
@@ -106,7 +116,7 @@ def features(rows, base, train):
     same = counted.groupby([contact[key] for key in contact]).transform("sum") - counted
     x["frequency"] = np.log((same + 1) / (total + 1))
 
-    x["similarity"], x["shared_match"] = text_similarity(rows, base, train)
+    x["similarity"], x["shared_match"] = text_similarity(rows, base, train, tfidf)
     x["shared_reach"] = x.followers_log.fillna(0).clip(6, 8)
     x["shared_premium"] = base.premium
 
@@ -117,6 +127,7 @@ def features(rows, base, train):
     experience = (rank("n_positions") + skills) / 2
     activity = (rank("n_posts_with_reposts") + rank("reactions_log_mean")) / 2
     reach = (x.shared_reach - 6) / 2
+    x["li_tech"] = base.tech
     x["li_posts"] = np.log1p(base.n_posts_with_reposts)
     x["li_senior"] = base.title_senior
     x["li_manager"] = base.title_manager
@@ -149,7 +160,9 @@ def examples(rows, values):
 
 def predict(rows, base):
     train = rows.split.eq("train").to_numpy()
-    x = features(rows, base, train)
+    tfidf = TfidfVectorizer(min_df=3, max_features=24000, sublinear_tf=True)
+    tfidf.fit(base.bio[train].drop_duplicates())
+    x = features(rows, base, train, tfidf)
     scaler = StandardScaler().fit(x[train])
     x = pd.DataFrame(scaler.transform(x).clip(-4, 4), columns=x.columns, index=rows.index)
     rows = rows.copy()
@@ -160,6 +173,12 @@ def predict(rows, base):
     fit.indices = fit.indices.astype(np.int32)
     fit.indptr = fit.indptr.astype(np.int32)
     query = encoder.transform(examples(rows[~train], x[~train]))
+    titles = rows.lead_title + " " + rows.lead_industry
+    titles = titles.str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
+    linkedin = rows.first_channel.ne("email").to_numpy()
+    terms = tfidf.transform(titles).multiply(linkedin[:, None]).tocsr()
+    fit = hstack([fit, 3 * terms[train]], format="csr")
+    query = hstack([query, 3 * terms[~train]], format="csr")
     model = LogisticRegression(C=0.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
     weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1.0, 0.4)
     model.fit(fit, rows.loc[train, "label"], sample_weight=weights)
