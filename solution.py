@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,37 @@ from kairos_outreach.data import load_pairs, load_posts, load_profile, load_sequ
 from kairos_outreach.features import build
 
 CARD = ["has_title", "has_country", "has_industry"]
+
+
+def role_level(text):
+    senior = (r"(?i)\b(?:founder|co.?founder|owner|ceo|president|entrepreneur|partner|"
+              r"coo|cfo|cto|cmo|chief|executive)\b")
+    manager = r"(?i)\b(?:director|head|manager|lead|vp|vice president|supervisor|principal)\b"
+    return np.maximum(2 * text.str.contains(senior), text.str.contains(manager).astype(int))
+
+
+def job_words(text):
+    words = re.findall(r"\b\w{3,}\b", re.sub(r"⟨[^⟩]*⟩", " ", text).lower())
+    return set(words)
+
+
+def positions(profile):
+    current, past = set(), set()
+    for job in profile.get("fullPositions") or profile.get("position") or []:
+        if not isinstance(job, dict) or not job.get("title") or "end" not in job:
+            continue
+        end = job["end"] or {}
+        if end.get("year"):
+            past.update(job_words(job["title"]))
+        elif not end.get("month"):
+            current.update(job_words(job["title"]))
+    return current, past
+
+
+def matches_past(title, jobs):
+    current, past = jobs
+    words = job_words(title)
+    return bool(current and past and len(words & past) > len(words & current))
 
 
 def load(data, split):
@@ -49,14 +81,23 @@ def load(data, split):
     base["first_length"] = np.log1p(sizes.reindex(contact).to_numpy())
     profiles = {}
     headlines = {}
+    jobs = {}
     for person in rows.loc[base.has_profile.eq(1), "person"].unique():
         profile = load_profile(person, data)
+        jobs[person] = positions(profile)
         headlines[person] = profile.get("headline") or ""
         profiles[person] = " ".join(profile.get(k) or "" for k in ("headline", "summary"))
     headline = rows.person.map(headlines).fillna("").str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
     senior = (r"(?i)\b(?:founder|co.?founder|owner|ceo|cto|chief|president|manager|partner|director|"
               r"head|vp|vice president|principal|entrepreneur|investor)\b")
     base["senior"] = headline.str.contains(senior).astype(float)
+    title = rows.lead_title.str.replace(r"⟨[^⟩]*⟩", " ", regex=True)
+    title = title.str.replace(r"\s+", " ", regex=True).str.strip()
+    head = headline.str.replace(r"\s+", " ", regex=True).str.strip()
+    both = base.has_title.eq(1) & head.ne("")
+    base["role_conflict"] = (both & role_level(title).ne(role_level(head))).astype(float)
+    base["past_match"] = [matches_past(name, jobs.get(person, (set(), set())))
+                          for name, person in zip(title, rows.person, strict=True)]
     profile_text = rows.person.map(profiles).fillna("")
     terms = r"(?i)\b(?:engineering|software|developer|product|technology)\b"
     base["tech"] = profile_text.str.contains(terms).astype(float)
@@ -106,6 +147,8 @@ def features(rows, base, train, tfidf):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
     x["shared_length"] = base.first_length
+    x["shared_role_conflict"] = base.role_conflict
+    x["shared_past_match"] = base.past_match.astype(float)
     x["shared_rate"] = base.post_rate
     x["shared_interval"] = base.interval
     x["mail_discussed"] = base.discussed
@@ -198,8 +241,7 @@ def predict(rows, base):
     fit = hstack([fit, 3 * terms[train]], format="csr")
     query = hstack([query, 3 * terms[~train]], format="csr")
     model = LogisticRegression(C=0.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
-    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1.0, 0.4)
-    model.fit(fit, rows.loc[train, "label"], sample_weight=weights)
+    model.fit(fit, rows.loc[train, "label"])
     return rows.loc[~train, ["pair"]].assign(score=model.decision_function(query))
 
 
