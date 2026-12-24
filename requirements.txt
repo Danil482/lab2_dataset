@@ -5,3 +5,9 @@ scikit-learn==1.9.1
 lightgbm==4.7.0
 torch==2.7.1
 transformers==4.57.6
+joblib==1.6.0
+threadpoolctl==3.8.0
+tokenizers==0.22.2
+safetensors==0.8.0
+huggingface-hub==0.36.2
+ipykernel==7.4.0
