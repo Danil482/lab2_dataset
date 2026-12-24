@@ -2,7 +2,9 @@
 data/*
 !data/.gitkeep
 
-results/
+results/*
+!results/predictions/
+!results/predictions/direct_independent.csv
 __pycache__/
 *.pyc
 .venv/
