@@ -52,6 +52,19 @@ def similarity(rows, bio, train):
     return result
 
 
+def percentile(rows, values, train):
+    result = np.zeros(len(rows))
+    for group in rows.groupby("campaign").indices.values():
+        reference = np.sort(values[group[train[group]]])
+        if len(reference) < 3:
+            continue
+        left = reference.searchsorted(values[group])
+        right = reference.searchsorted(values[group], side="right") - train[group]
+        count = len(reference) - train[group]
+        result[group] = (left + right + 1) / (2 * count + 2)
+    return result
+
+
 def features(rows, base, train):
     x = base[["first_email", "first_linkedin_invite", "has_title", "has_industry", "has_country",
               "has_profile", "followers_log", "email_corporate", "email_free"]].copy()
@@ -77,8 +90,21 @@ def features(rows, base, train):
     for keys in [["has_title"], *[[key] for key in route], card, route, card + route]:
         same = fields.groupby(["campaign"] + keys).train.transform("sum") - fields.train
         x["frequency_" + "_".join(keys)] = np.log((same + 1) / (total + 1))
+
     x["similarity"] = similarity(rows, base.bio, train)
+
     x["shared_reach"] = x.followers_log.fillna(0).clip(6, 8)
+    x["shared_premium"] = base.premium
+
+    def rank(column):
+        return percentile(rows, base[column].fillna(-1).to_numpy(), train)
+
+    skills = rank("n_skills")
+    experience = (rank("n_positions") + skills) / 2
+    activity = (rank("n_posts_with_reposts") + rank("reactions_log_mean")) / 2
+    reach = (x.shared_reach - 6) / 2
+    x["shared_skills"] = skills
+    x["shared_activity_gap"] = reach * (activity - experience)
     return x.fillna(0)
 
 
@@ -103,7 +129,7 @@ def predict(rows, base):
     fit.indptr = fit.indptr.astype(np.int32)
     query = encoder.transform(examples(rows[~train], x[~train]))
     model = LogisticRegression(C=0.05, solver="liblinear", max_iter=400, tol=1e-5, random_state=42)
-    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1., 0.4)
+    weights = np.where(rows.loc[train, "first_channel"].eq("email"), 1.0, 0.4)
     model.fit(fit, rows.loc[train, "label"], sample_weight=weights)
     return rows.loc[~train, ["pair"]].assign(score=model.decision_function(query))
 
