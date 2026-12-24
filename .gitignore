@@ -1,6 +1,7 @@
 # The release goes here and never into git: see README, "Get the data"
 data/*
 !data/.gitkeep
+archives/
 
 results/
 __pycache__/
@@ -8,3 +9,8 @@ __pycache__/
 .venv/
 .idea/
 .vscode/
+lab2_*.7z.*
+catboost_info/
+.pytest_cache/
+.ruff_cache/
+.env

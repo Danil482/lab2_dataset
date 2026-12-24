@@ -1,3 +1,5 @@
+**lab2** · [Run the personalized ranking model](SOLUTION.md) · [Read the report](lab2.pdf)
+
 <div align="center">
 
 # Kairos Outreach
