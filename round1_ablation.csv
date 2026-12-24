@@ -1,0 +1,4 @@
+,features,val_auc,change
+Baseline features,36,0.7294701986754967,
++ activity and message style,57,0.7496688741721854,0.020198675496688745
++ seven cosine similarities,64,0.7455298013245033,-0.004139072847682113
