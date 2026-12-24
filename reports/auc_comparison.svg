@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="500" viewBox="0 0 940 500" role="img" aria-labelledby="title desc">
+<title id="title">Within-campaign AUC comparison</title>
+<desc id="desc">Campaign-relative and audience-overlap features improve test AUC over the reproduced baseline. A fine-grid rank blend has the highest validation and test AUC.</desc>
+<rect width="940" height="500" rx="18" fill="#f5f7fb"/>
+<text x="42" y="48" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#172033">Recipient context improves campaign ranking</text>
+<text x="42" y="76" font-family="Arial,sans-serif" font-size="14" fill="#68738a">Within-campaign AUC · fixed person-level split · higher is better</text>
+<line x1="160" y1="390" x2="840" y2="390" stroke="#b8c2d4"/>
+<g font-family="Arial,sans-serif" font-size="12" fill="#68738a"><text x="151" y="413">0.0</text><text x="315" y="413">0.25</text><text x="485" y="413">0.50</text><text x="655" y="413">0.75</text><text x="824" y="413">1.0</text></g>
+<g stroke="#e1e6ef"><line x1="160" y1="105" x2="160" y2="390"/><line x1="330" y1="105" x2="330" y2="390"/><line x1="500" y1="105" x2="500" y2="390"/><line x1="670" y1="105" x2="670" y2="390"/><line x1="840" y1="105" x2="840" y2="390"/></g>
+<g font-family="Arial,sans-serif" font-size="15" fill="#172033"><text x="42" y="165">Validation</text><text x="42" y="294">Test</text></g>
+<rect x="160" y="115" width="502" height="24" rx="6" fill="#9aa7bc"/><text x="671" y="132" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#627086">0.738</text>
+<rect x="160" y="145" width="527" height="24" rx="6" fill="#2f6fed"/><text x="696" y="162" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#2f6fed">0.775</text>
+<rect x="160" y="175" width="521" height="24" rx="6" fill="#7a65c7"/><text x="690" y="192" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#6953b5">0.767</text>
+<rect x="160" y="205" width="536" height="24" rx="6" fill="#32a884"/><text x="705" y="222" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#218268">0.788</text>
+<rect x="160" y="245" width="497" height="24" rx="6" fill="#9aa7bc"/><text x="666" y="262" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#627086">0.730</text>
+<rect x="160" y="275" width="501" height="24" rx="6" fill="#2f6fed"/><text x="670" y="292" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#2f6fed">0.737</text>
+<rect x="160" y="305" width="521" height="24" rx="6" fill="#7a65c7"/><text x="690" y="322" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#6953b5">0.766</text>
+<rect x="160" y="335" width="521" height="24" rx="6" fill="#32a884"/><text x="690" y="352" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#218268">0.767</text>
+<g font-family="Arial,sans-serif" font-size="12" fill="#68738a"><rect x="160" y="450" width="12" height="12" rx="2" fill="#9aa7bc"/><text x="180" y="461">Numeric baseline</text><rect x="305" y="450" width="12" height="12" rx="2" fill="#2f6fed"/><text x="325" y="461">Relative features</text><rect x="455" y="450" width="12" height="12" rx="2" fill="#7a65c7"/><text x="475" y="461">Relative + audience graph</text><rect x="680" y="450" width="12" height="12" rx="2" fill="#32a884"/><text x="700" y="461">Rank blend</text></g>
+</svg>
