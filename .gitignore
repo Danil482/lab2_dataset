@@ -2,7 +2,11 @@
 data/*
 !data/.gitkeep
 
-results/
+results/*
+!results/predictions/
+results/predictions/*
+!results/predictions/advanced_blend_val.csv
+!results/predictions/advanced_blend_test.csv
 __pycache__/
 *.pyc
 .venv/
