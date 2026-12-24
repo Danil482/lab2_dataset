@@ -21,6 +21,12 @@ This repository is the code half of the Kairos Outreach dataset: it reads the re
 checks it, trains a baseline and scores predictions. The data is not here. Request it and
 unpack it into `data/`.
 
+## Lab 2 submission
+
+**Redkin Danil**: [report](submission/Lab2_Report.pdf), [comparison](submission/comparison.csv),
+[test predictions](submission/predictions_test.csv), [reproduction](lab2/README.md).
+Test AUC: **0.7410** versus baseline **0.7304**; the paired improvement interval includes zero.
+
 ## The task
 
 An example first. A campaign sends the same sequence of messages to 400 people, and twelve
