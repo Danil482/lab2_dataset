@@ -8,9 +8,9 @@ from sklearn.feature_extraction import DictVectorizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics.pairwise import cosine_similarity
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, normalize
 
-from kairos_outreach.data import load_pairs, load_posts, load_profile
+from kairos_outreach.data import load_pairs, load_posts, load_profile, load_sequences
 from kairos_outreach.features import build
 
 CARD = ["has_title", "has_country", "has_industry"]
@@ -29,6 +29,10 @@ def load(data, split):
     posts = load_posts(data)
     dates = pd.to_numeric(posts.posted_at, errors="coerce").groupby(posts.author).max()
     base["recent"] = rows.person.map(dates.where(dates > 0)) / 86_400_000
+    steps = load_sequences(data)
+    text = steps.subject.fillna("") + " " + steps.text.fillna("")
+    plans = text.str.replace(r"⟨[^⟩]*⟩", " ", regex=True).groupby(steps.pair).agg(" ".join)
+    base["plan"] = rows.pair.map(plans).fillna("")
     profiles = {}
     for person in rows.loc[base.has_profile.eq(1), "person"].unique():
         profile = load_profile(person, data)
@@ -38,13 +42,22 @@ def load(data, split):
     return rows, base.drop(columns=["label", "split", "person", "campaign"])
 
 
-def email_similarity(rows, bio, train):
+def text_similarity(rows, base, train):
     tfidf = TfidfVectorizer(min_df=3, max_features=24000, sublinear_tf=True)
-    tfidf.fit(bio[train].drop_duplicates())
-    vectors = tfidf.transform(bio)
+    tfidf.fit(base.bio[train].drop_duplicates())
+    vectors = tfidf.transform(base.bio)
+    plans = tfidf.transform(base.plan)
+    match = np.zeros(len(rows))
     result = np.zeros(len(rows))
     email = rows.first_channel.eq("email").to_numpy()
     for group in rows.groupby("campaign").indices.values():
+        members = group[train[group]]
+        if not len(members):
+            continue
+        common = np.asarray((plans[members] > 0).sum(axis=0)).ravel()
+        personal = normalize(plans[group].multiply(len(members) - common))
+        match[group] = np.asarray(vectors[group].multiply(personal).sum(axis=1)).ravel()
+
         group = group[email[group]]
         reference = group[train[group]]
         if not len(reference):
@@ -52,7 +65,7 @@ def email_similarity(rows, bio, train):
         scores = cosine_similarity(vectors[group], vectors[reference])
         scores[train[group], np.arange(len(reference))] = 0
         result[group] = scores.sum(axis=1) / (len(reference) - train[group] + 1)
-    return result
+    return result, match
 
 
 def percentile(rows, values, train):
@@ -89,7 +102,7 @@ def features(rows, base, train):
     same = counted.groupby([contact[key] for key in contact]).transform("sum") - counted
     x["frequency"] = np.log((same + 1) / (total + 1))
 
-    x["similarity"] = email_similarity(rows, base.bio, train)
+    x["similarity"], x["shared_match"] = text_similarity(rows, base, train)
     x["shared_reach"] = x.followers_log.fillna(0).clip(6, 8)
     x["shared_premium"] = base.premium
 
