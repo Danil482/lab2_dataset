@@ -92,5 +92,6 @@ def load_posts(data_dir: Path | str = DATA_DIR) -> pd.DataFrame:
                 "comments": p.get("commentsCount") or 0,
                 "reposts": p.get("repostsCount") or 0,
                 "text_len": len(p.get("text") or ""),
+                "text": p.get("text") or "",
             })
     return pd.DataFrame(rows)

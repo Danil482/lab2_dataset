@@ -1,0 +1,38 @@
+[project]
+name = "lab2-dataset"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "altair>=6.4.0",
+    "catboost>=1.2.10",
+    "ipython>=9.19.1",
+    "marimo>=0.26.1",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "polars>=2.2.0",
+    "pyarrow>=27.0.0",
+    "scikit-learn>=1.4",
+    "sentence-transformers>=6.3.0",
+    "shap>=0.54.1",
+    "torch>=2.14.1",
+    "vegafusion>=2.0.3",
+    "vl-convert-python>=1.9.0.post1",
+]
+
+[project.scripts]
+lab2-dataset = "lab2_dataset:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
